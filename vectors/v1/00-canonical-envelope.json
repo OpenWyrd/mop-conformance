@@ -1,0 +1,59 @@
+{
+  "name": "canonical envelope round-trip — plaintext 'wyrd' under all-zero seed",
+  "mop_version": "MOP-001@0.1.0",
+  "category": "envelope/round-trip",
+  "vector_id": "envelope-roundtrip-000",
+  "spec_refs": [
+    "spec_mop_v1.md §7",
+    "packages/core/src/envelope.ts",
+    "packages/core/src/compose.ts",
+    "packages/core/src/types.ts"
+  ],
+  "inputs": {
+    "plaintext_utf8": "wyrd",
+    "seed_hex": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "n": 0,
+    "handle_b64u": "AAAAAAAAAAAAAAAA",
+    "iv_b64u": "AAAAAAAAAAAAAAAA",
+    "ttl_seconds": 86400,
+    "replies_enabled": false,
+    "publish_timestamp_ms_str": "1735689600000",
+    "expires_at_ms_str": "1735776000000",
+    "_input_byte_layout": {
+      "seed":    "64 bytes of 0x00 (BIP-39 PBKDF2 output, all-zero — NOT a real mnemonic; injected directly to bypass mnemonic step)",
+      "n":       "HD index 0 — k_origin = m/300'/0', k_read = HKDF(seed, '', 'sendwyrd:k_read' || u32be(0), 32)",
+      "handle":  "12 bytes of 0x00 — base64url of twelve 0x00 bytes is 'AAAAAAAAAAAAAAAA' (16 chars)",
+      "iv":      "12 bytes of 0x00 — base64url same as handle by coincidence; runner MUST NOT confuse them",
+      "ttl":     "86400 seconds = 1 day; ttl != 0 so expires_at = publish_ts + 86_400_000",
+      "ts":      "2025-01-01T00:00:00.000Z"
+    },
+    "_aad_construction": "ver(0x01) || handle(12B 0x00) || expires_at_be(0x0000_0193_75e9_3000) || replies_enabled(0x00) — 22 bytes total"
+  },
+  "expected_outputs": {
+    "k_read_b64u":            "[COMPUTE: from reference impl — HKDF-SHA256 of all-zero seed at n=0]",
+    "k_read_hex":             "[COMPUTE: from reference impl]",
+    "k_origin_priv_hex":      "[COMPUTE: from reference impl — BIP32 m/300'/0' on all-zero seed]",
+    "k_origin_pub_b64u":      "[COMPUTE: from reference impl — 33-byte SEC1 compressed]",
+    "k_origin_xpub_hex":      "[COMPUTE: from reference impl — 32-byte X-only]",
+    "aad_hex":                "01000000000000000000000000000000000193_75e9_3000_00",
+    "aad_hex_unspaced":       "0100000000000000000000000000000000019375e93000_00",
+    "envelope_b64u":          "[COMPUTE: from reference impl — ver(1) || iv(12B 0x00) || aes-gcm-ciphertext(4B for 'wyrd') || tag(16B)]",
+    "envelope_hex_prefix":    "01000000000000000000000000",
+    "envelope_byte_length":   33,
+    "publish_message_hash_hex": "[COMPUTE: from reference impl — sha256('mop:v1:publish' || handle || envelope || ttl_be || replies || ts_be)]",
+    "publish_signature_b64u":  "[COMPUTE: from reference impl — BIP-340 Schnorr sign over publish_message_hash with k_origin_priv]",
+    "publish_payload_jcs": {
+      "_note": "publish_payload object after JCS canonicalization — fields appear in lex-sorted order",
+      "envelope":               "[COMPUTE: from envelope_b64u above]",
+      "handle":                 "AAAAAAAAAAAAAAAA",
+      "k_origin_pub":           "[COMPUTE: from k_origin_pub_b64u above]",
+      "publish_signature":      "[COMPUTE: from publish_signature_b64u above]",
+      "publish_timestamp_ms":   1735689600000,
+      "replies_enabled":        false,
+      "ttl_seconds":            86400
+    },
+    "publish_payload_jcs_utf8": "[COMPUTE: from reference impl — RFC 8785 serialization of publish_payload_jcs]",
+    "publish_payload_jcs_sha256_hex": "[COMPUTE: from reference impl]"
+  },
+  "notes": "Simplest possible envelope — single ASCII word 'wyrd' (4 bytes), all-zero entropy across seed/handle/IV, ttl != 0 so the permanent-binding edge case is NOT exercised here (see vector 03-permanent-binding.json). The AAD is fully computable by hand: 22 bytes, see _aad_construction in inputs. Reference impl populates [COMPUTE:] fields in CI; reviewers diff the result. Once green on TS, this vector is replayed against Go impl-2 with the same expected_outputs — any mismatch is a wire-format bug, not a vector bug."
+}
